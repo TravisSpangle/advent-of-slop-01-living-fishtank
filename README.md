@@ -6,12 +6,11 @@ commencement speech, *This Is Water*.
 
 Controls: button or space bar toggles awareness. "sound" turns on audio (browsers need a click first).
 
-Click the tank to drop food: junk when busy, salad when aware. Click the seahorse for a boop.
+Click the tank to drop food: junk when busy, salad when aware. Click the seahorse for a boop, and the treasure chest to make it burp bubbles.
 
 ## Ideas for later
 
 - Hats and accessories on the fish (monocles, sunglasses).
-- Treasure chest that burps bubbles.
 
 ## Sources
 

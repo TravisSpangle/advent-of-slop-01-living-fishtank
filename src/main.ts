@@ -187,6 +187,45 @@ function drawPlants(back: boolean, t: number) {
   }
 }
 
+// ---- treasure chest: click it (or wait) and it burps bubbles ----
+let openT = -99, idleT = 14;
+const chestPos = () => ({ x: W * 0.8, y: floorTop() + 18, k: Math.max(0.8, Math.min(1.3, H / 600)) * 0.95 });
+const cbubs: Bub[] = [];
+function openChest(t: number) {
+  openT = t; const c = chestPos();
+  pops.push({ x: c.x, y: c.y - 95 * c.k, s: aware ? '*blub blub*' : '*BURRRP*', a: 1.4 });
+  if (aware) { blip(520, 0.35, 'sine', 0.05, 1.6); setTimeout(() => blip(780, 0.35, 'sine', 0.04, 1.5), 180); setTimeout(() => blip(1040, 0.45, 'sine', 0.03, 1.4), 360); }
+  else { blip(320, 0.35, 'sawtooth', 0.03, 0.6); setTimeout(() => blip(120, 0.4, 'sawtooth', 0.09, 0.45), 380); }
+}
+function drawChest(t: number) {
+  const c = chestPos(), k = t - openT, lid = k < 2.2 ? Math.sin((k / 2.2) * Math.PI) : 0;
+  if (lid > 0.15 && Math.random() < 0.45) cbubs.push({ x: c.x + rnd(-24, 24) * c.k, y: c.y - 40 * c.k, r: rnd(3, 11), v: rnd(1, 2.6), w: rnd(0, 6) });
+  ctx.save(); ctx.translate(c.x, c.y); ctx.scale(c.k, c.k);
+  const wood = ctx.createLinearGradient(0, -36, 0, 0);
+  wood.addColorStop(0, `hsl(25,${45 - level * 15}%,${36 - level * 6}%)`); wood.addColorStop(1, `hsl(22,${45 - level * 15}%,${22 - level * 4}%)`);
+  const metal = `hsl(45,${70 - level * 30}%,${52 - level * 10}%)`;
+  ctx.fillStyle = wood; ctx.beginPath(); ctx.roundRect(-45, -36, 90, 36, 4); ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 1; for (const y of [-24, -12]) { ctx.beginPath(); ctx.moveTo(-45, y); ctx.lineTo(45, y); ctx.stroke(); }
+  ctx.fillStyle = metal; for (const x of [-34, 26]) ctx.fillRect(x, -36, 8, 36);
+  if (lid > 0.02) { // inside: dark, then treasure, then glow
+    ctx.fillStyle = '#1a0f08'; ctx.beginPath(); ctx.ellipse(0, -36, 43, 6 + lid * 4, 0, 0, 6.29); ctx.fill();
+    ctx.fillStyle = aware ? '#e8f6ff' : '#f1c232'; for (let i = 0; i < 9; i++) { ctx.beginPath(); ctx.ellipse(-30 + i * 7.5, -37 - Math.sin(i * 1.7) * 3 * lid, 5, 3, 0, 0, 6.29); ctx.fill(); }
+    const gl = ctx.createRadialGradient(0, -40, 2, 0, -40, 70); const gc = aware ? '190,240,255' : '255,220,120';
+    gl.addColorStop(0, `rgba(${gc},${0.55 * lid})`); gl.addColorStop(1, `rgba(${gc},0)`); ctx.fillStyle = gl; ctx.fillRect(-80, -110, 160, 120);
+  }
+  ctx.save(); ctx.translate(-45, -36); ctx.rotate(-lid * 0.75); // lid, hinged on the left
+  ctx.fillStyle = wood; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -8); ctx.quadraticCurveTo(45, -44, 90, -8); ctx.lineTo(90, 0); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = metal; for (const x of [11, 71]) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, -14 - Math.sin((x / 90) * Math.PI) * 14); ctx.lineTo(x + 8, -14 - Math.sin(((x + 8) / 90) * Math.PI) * 14); ctx.lineTo(x + 8, 0); ctx.fill(); }
+  ctx.fillRect(38, -4, 14, 10); ctx.restore(); // lock
+  ctx.restore();
+  for (let i = cbubs.length - 1; i >= 0; i--) { // burped bubbles, visible in both moods
+    const b = cbubs[i]!; b.y -= b.v; b.x += Math.sin(t * 3 + b.w) * 0.5; b.r += 0.03;
+    if (b.y < -20) { cbubs.splice(i, 1); continue; }
+    ctx.fillStyle = 'rgba(220,245,255,0.18)'; ctx.strokeStyle = 'rgba(230,248,255,0.75)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, 6.29); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.beginPath(); ctx.arc(b.x - b.r * 0.35, b.y - b.r * 0.35, Math.max(1, b.r * 0.22), 0, 6.29); ctx.fill();
+  }
+}
+
 function drawSurface(t: number) {
   ctx.beginPath(); ctx.moveTo(0, 0);
   for (let x = 0; x <= W + 20; x += 20) ctx.lineTo(x, 14 + Math.sin(x * 0.02 + t * 1.5) * 4 + Math.sin(x * 0.05 - t) * 2);
@@ -263,6 +302,8 @@ function frame(ms: number) {
   }
 
   drawFloor(t); drawPlants(true, t);
+  if (t > idleT) { openChest(t); idleT = t + rnd(28, 48); }
+  drawChest(t);
 
   // food sinks; junk sinks faster
   ctx.save(); ctx.font = '26px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -466,6 +507,8 @@ sndBtn.addEventListener('click', () => {
 if (location.hash === "#aware") { aware = true; level = 1; }
 cv.addEventListener('pointerdown', (e) => {
   if (Math.hypot(e.clientX - shX, e.clientY - shY) < 60) { boopT = performance.now() / 1000; blip(900, 0.15, 'triangle', 0.12, 2.2); return; }
+  const ch = chestPos();
+  if (Math.hypot(e.clientX - ch.x, e.clientY - (ch.y - 25 * ch.k)) < 60 * ch.k) { if (performance.now() / 1000 - openT > 1.5) openChest(performance.now() / 1000); return; }
   if (foods.length < 40) foods.push({ x: e.clientX, y: e.clientY, e: pick(aware ? GOOD : JUNK), junk: !aware, age: 0 });
 });
 label(); requestAnimationFrame(frame);

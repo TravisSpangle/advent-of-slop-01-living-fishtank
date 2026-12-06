@@ -5,28 +5,54 @@ const app = document.querySelector<HTMLElement>('#app');
 if (app === null) throw new Error('Missing #app in index.html');
 
 app.innerHTML = `
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+    <filter id="f-wobble" color-interpolation-filters="sRGB" x="-2%" y="-2%" width="104%" height="104%"><feTurbulence id="turb" type="fractalNoise" baseFrequency="0.018" numOctaves="2" seed="1"/><feDisplacementMap in="SourceGraphic" scale="7"/></filter>
+    <filter id="f-soft" color-interpolation-filters="sRGB" x="-2%" y="-2%" width="104%" height="104%"><feTurbulence id="turb2" type="fractalNoise" baseFrequency="0.01" numOctaves="3" seed="3"/><feDisplacementMap in="SourceGraphic" scale="16"/><feGaussianBlur stdDeviation="0.8"/></filter>
+    <filter id="f-poster" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncR type="discrete" tableValues="0 .25 .5 .75 1"/><feFuncG type="discrete" tableValues="0 .25 .5 .75 1"/><feFuncB type="discrete" tableValues="0 .25 .5 .75 1"/></feComponentTransfer></filter>
+  </defs></svg>
   <canvas id="c"></canvas>
+  <canvas id="ov"></canvas>
   <p id="cap" aria-live="polite"></p>
   <p id="pa" aria-live="polite"></p>
   <div id="ui">
     <button id="aware" type="button"></button>
     <button id="snd" type="button" aria-pressed="false">sound: off</button>
+    <button id="sty" type="button"></button>
   </div>`;
 const cv = document.querySelector<HTMLCanvasElement>('#c')!;
 const ctx = cv.getContext('2d')!;
+const ov = document.querySelector<HTMLCanvasElement>('#ov')!; // crisp text layer, never filtered
+const octx = ov.getContext('2d')!;
+const styBtn = document.querySelector<HTMLButtonElement>('#sty')!;
 const capEl = document.querySelector<HTMLElement>('#cap')!;
 const awareBtn = document.querySelector<HTMLButtonElement>('#aware')!;
 const paEl = document.querySelector<HTMLElement>('#pa')!;
 const sndBtn = document.querySelector<HTMLButtonElement>('#snd')!;
 
+// ---- art styles: render scale + CSS/SVG filter on the art canvas. Text stays crisp on #ov. ----
+interface Style { name: string; scale: number; filter: string; cls: string; boil?: boolean; }
+const STYLES: Style[] = [
+  { name: 'storybook', scale: 1, filter: 'none', cls: '' },
+  { name: 'pixel', scale: 0.3, filter: 'url(#f-poster) saturate(1.3)', cls: 'pix' },
+  { name: 'ink sketch', scale: 1, filter: 'url(#f-wobble) grayscale(1) contrast(1.25) sepia(0.45) brightness(1.15)', cls: 'paper', boil: true },
+  { name: 'riso poster', scale: 0.6, filter: 'url(#f-poster) saturate(1.5) contrast(1.1)', cls: 'riso' },
+  { name: 'watercolor', scale: 1, filter: 'url(#f-soft) saturate(0.85) brightness(1.08) contrast(0.92)', cls: 'paper', boil: true },
+];
+let styleI = 0;
 let W = 0, H = 0;
 const resize = () => {
-  const d = Math.min(devicePixelRatio || 1, 2);
+  const d = Math.min(devicePixelRatio || 1, 2), ad = d * STYLES[styleI]!.scale;
   W = innerWidth; H = innerHeight;
-  cv.width = W * d; cv.height = H * d;
-  ctx.setTransform(d, 0, 0, d, 0, 0);
+  cv.width = Math.max(1, Math.round(W * ad)); cv.height = Math.max(1, Math.round(H * ad)); ctx.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0);
+  ov.width = W * d; ov.height = H * d; octx.setTransform(d, 0, 0, d, 0, 0);
 };
-addEventListener('resize', resize); resize();
+function setStyle(i: number) {
+  styleI = (i + STYLES.length) % STYLES.length; const st = STYLES[styleI]!;
+  cv.style.filter = st.filter; app!.className = st.cls; styBtn.textContent = `style: ${st.name}`; resize();
+}
+setInterval(() => { if (STYLES[styleI]!.boil) { // lines that "boil", like hand-drawn animation
+  const n = String(Math.floor(Math.random() * 40)); document.querySelector('#turb')!.setAttribute('seed', n); document.querySelector('#turb2')!.setAttribute('seed', n); } }, 140);
+addEventListener('resize', resize);
 
 // ---- state ----
 let aware = false;
@@ -288,14 +314,14 @@ function drawSeahorse(x: number, y: number, dir: number, sc: number, t: number) 
   ctx.restore();
 }
 function speech(text: string, x: number, y: number) {
-  ctx.save(); ctx.font = '15px Georgia,serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const ctx = octx; ctx.save(); ctx.font = '15px Georgia,serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const w = ctx.measureText(text).width + 22, cx = Math.max(w / 2 + 8, Math.min(W - w / 2 - 8, x));
   ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.beginPath(); ctx.roundRect(cx - w / 2, y - 15, w, 30, 14); ctx.fill();
   ctx.fillStyle = '#1b2230'; ctx.fillText(text, cx, y + 1); ctx.restore();
 }
 
 function frame(ms: number) {
-  const t = ms / 1000;
+  const t = ms / 1000; octx.clearRect(0, 0, W, H);
   level += ((aware ? 1 : 0) - level) * 0.02;
   // background: unaware = flat murky dusk. aware = luminous depth gradient.
   const g = ctx.createLinearGradient(0, 0, 0, H);
@@ -378,10 +404,10 @@ function frame(ms: number) {
   if (boop) { speech('boop!', shX, shY - 80 * sc); speech('eek!', shX + 70, shY - 10); }
   else if (t % 8 < 4) speech(pr[0], shX, shY - 80 * sc);
   else speech(pr[1], shX + 60, shY - 10);
-  ctx.font = '16px Georgia,serif'; ctx.textAlign = 'center';
+  octx.font = '16px Georgia,serif'; octx.textAlign = 'center';
   for (let i = pops.length - 1; i >= 0; i--) {
     const q = pops[i]!; q.y -= 0.6; q.a -= 0.012; if (q.a <= 0) { pops.splice(i, 1); continue; }
-    ctx.fillStyle = `rgba(255,255,255,${q.a})`; ctx.fillText(q.s, q.x, q.y);
+    octx.fillStyle = `rgba(255,255,255,${q.a})`; octx.fillText(q.s, q.x, q.y);
   }
 
   drawPlants(false, t);
@@ -395,8 +421,8 @@ function frame(ms: number) {
     ctx.strokeStyle = 'rgba(255,240,200,0.8)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(f.x, f.y, 42 * f.s * pulse, 0, 6.29); ctx.stroke();
     const g2 = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, 90); g2.addColorStop(0, 'rgba(255,240,200,0.25)'); g2.addColorStop(1, 'rgba(255,240,200,0)');
     ctx.fillStyle = g2; ctx.fillRect(f.x - 90, f.y - 90, 180, 180);
-    ctx.font = 'italic 17px Georgia,serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff6dc'; ctx.shadowColor = '#000'; ctx.shadowBlur = 8;
-    const tx = Math.max(150, Math.min(W - 150, f.x)); ctx.fillText('this one ' + BATTLES[f.id % BATTLES.length]!, tx, f.y - 50 * f.s); ctx.shadowBlur = 0;
+    octx.font = 'italic 17px Georgia,serif'; octx.textAlign = 'center'; octx.fillStyle = '#fff6dc'; octx.shadowColor = '#000'; octx.shadowBlur = 8;
+    const tx = Math.max(150, Math.min(W - 150, f.x)); octx.fillText('this one ' + BATTLES[f.id % BATTLES.length]!, tx, f.y - 50 * f.s); octx.shadowBlur = 0;
     f.vx *= 0.9; // you slow down when you really look
   }
 
@@ -540,7 +566,7 @@ sndBtn.addEventListener('click', () => {
   if (!soundOn && 'speechSynthesis' in window) speechSynthesis.cancel();
   sndBtn.textContent = `sound: ${soundOn ? 'on' : 'off'}`; sndBtn.setAttribute('aria-pressed', String(soundOn)); applyAudio();
 });
-if (location.hash === "#aware") { aware = true; level = 1; }
+if (location.hash.includes("aware")) { aware = true; level = 1; }
 cv.addEventListener('pointerdown', (e) => {
   if (Math.hypot(e.clientX - shX, e.clientY - shY) < 60) { boopT = performance.now() / 1000; blip(900, 0.15, 'triangle', 0.12, 2.2); return; }
   for (const f of fish) { // click a fish to change its outfit
@@ -553,4 +579,7 @@ cv.addEventListener('pointerdown', (e) => {
   if (Math.hypot(e.clientX - ch.x, e.clientY - (ch.y - 25 * ch.k)) < 60 * ch.k) { if (performance.now() / 1000 - openT > 1.5) openChest(performance.now() / 1000); return; }
   if (foods.length < 40) foods.push({ x: e.clientX, y: e.clientY, e: pick(aware ? GOOD : JUNK), junk: !aware, age: 0 });
 });
+styBtn.addEventListener('click', () => setStyle(styleI + 1));
+addEventListener('keydown', (e) => { if (e.key === 's' || e.key === 'S') setStyle(styleI + 1); });
+setStyle(Math.max(0, STYLES.findIndex((x) => location.hash.includes(x.name.replace(' ', '-')))));
 label(); requestAnimationFrame(frame);

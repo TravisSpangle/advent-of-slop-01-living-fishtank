@@ -13,3 +13,9 @@ html,body{margin:0;height:100%;background:#0b0f16;overflow:hidden;font-family:Ge
 #pa.show{opacity:1;animation:buzz .18s steps(2) infinite}
 #pa.clear{font-family:Georgia,serif;color:#effcff;border-color:#9fe7ff;animation:none}
 @keyframes buzz{50%{transform:translateX(1px);filter:blur(.4px)}}
+#ov{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#c.x{}
+#app.pix #c{image-rendering:pixelated}
+#app.paper{background:#e9dfc8}
+#app.riso::after{content:'';position:absolute;inset:0;pointer-events:none}
+#app.riso::after{background:radial-gradient(circle,rgba(0,0,0,.22) 1px,transparent 1.6px) 0 0/5px 5px;mix-blend-mode:multiply}

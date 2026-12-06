@@ -479,6 +479,13 @@ function frame(ms: number) {
         if (Math.random() < 0.5) pops.push({ x: f.x, y: f.y - 20, s: pick(tgt.junk ? MINE : THANKS), a: 1 });
       }
     }
+    // personal space: fish (and the seahorse) push each other apart, even when chasing the same food
+    for (const g of fish) {
+      if (g === f) continue;
+      const dx = f.x - g.x, dy = f.y - g.y, d = Math.hypot(dx / 2.2, dy) || 0.01, minD = 20 * (f.s + g.s);
+      if (d < minD) { const k = Math.min(3, (minD - d) * 0.15) / d; f.x += (dx / 2.2) * k * 2.2; f.y += dy * k; }
+    }
+    { const dx = f.x - shX, dy = f.y - shY, d = Math.hypot(dx / 1.5, dy) || 0.01, minD = 55 + 20 * f.s; if (d < minD) { const k = Math.min(3, (minD - d) * 0.15) / d; f.x += (dx / 1.5) * k * 1.5; f.y += dy * k; } }
     f.x += f.vx * (1.3 - level * 0.5) + flow(f.x, f.y, t) * level * 0.8; f.y += f.vy;
     if (f.x > W + 60) { f.x = -60; } else if (f.x < -60) { f.x = W + 60; }
     f.y = Math.max(40, Math.min(H - 68, f.y));

@@ -51,8 +51,8 @@ const BATTLES = ['is having a rough Tuesday. maybe be nice.','just learned to sw
 let mx = -999, my = -999;
 addEventListener('pointermove', (e) => { mx = e.clientX; my = e.clientY; });
 addEventListener('pointerdown', (e) => { mx = e.clientX; my = e.clientY; });
-interface Fish { x: number; y: number; vx: number; vy: number; id: number; s: number; hue: number; ph: number; }
-const fish: Fish[] = Array.from({ length: 9 }, (_, id) => ({ id,
+interface Fish { x: number; y: number; vx: number; vy: number; id: number; work: number; play: number; s: number; hue: number; ph: number; }
+const fish: Fish[] = Array.from({ length: 9 }, (_, id) => ({ id, work: id % 3, play: id % 4,
   x: rnd(0, 1) * innerWidth, y: rnd(0.2, 0.8) * innerHeight, vx: rnd(-1, 1) || 0.5, vy: 0,
   s: rnd(0.7, 1.5), hue: rnd(10, 50) + (Math.random() < 0.3 ? 170 : 0), ph: rnd(0, 6.28),
 }));
@@ -104,6 +104,40 @@ const motes: Mote[] = Array.from({ length: 90 }, () => ({ x: rnd(0, 1), y: rnd(0
 // the current: a slow drifting field the fish are carried by (the water they never notice)
 const flow = (x: number, y: number, t: number) => Math.sin(y * 0.006 + t * 0.4) * 0.35 + Math.sin((x + y) * 0.003 - t * 0.25) * 0.2;
 
+// uniforms when busy, costumes when aware. Drawn in the fish's local space (facing right, head at x~20).
+function uniform(kind: number, bow: boolean) {
+  ctx.lineWidth = 1.5;
+  if (kind === 0) { // top hat
+    ctx.save(); ctx.translate(13, -14); ctx.rotate(-0.15); ctx.fillStyle = '#16161c';
+    ctx.beginPath(); ctx.ellipse(0, 0, 12, 2.8, 0, 0, 6.29); ctx.fill(); ctx.fillRect(-7, -15, 14, 15); ctx.fillStyle = '#b3202a'; ctx.fillRect(-7, -4, 14, 3); ctx.restore();
+  } else if (kind === 1) { // monocle + chain
+    ctx.strokeStyle = '#d9b44a'; ctx.beginPath(); ctx.arc(21, -3, 6, 0, 6.29); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(21, 3); ctx.quadraticCurveTo(24, 12, 16, 15); ctx.stroke();
+  } else { // sunglasses
+    ctx.fillStyle = '#0b0b10'; ctx.beginPath(); ctx.roundRect(15, -7, 14, 7, 3); ctx.fill();
+    ctx.strokeStyle = '#0b0b10'; ctx.beginPath(); ctx.moveTo(15, -4); ctx.lineTo(4, -6); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fillRect(18, -6, 4, 1.6);
+  }
+  if (bow) { ctx.fillStyle = '#b3202a'; ctx.beginPath(); ctx.moveTo(14, 12); ctx.lineTo(7, 7); ctx.lineTo(7, 17); ctx.closePath(); ctx.moveTo(14, 12); ctx.lineTo(21, 7); ctx.lineTo(21, 17); ctx.closePath(); ctx.fill(); ctx.beginPath(); ctx.arc(14, 12, 2.4, 0, 6.29); ctx.fill(); }
+}
+function costume(kind: number, t: number) {
+  if (kind === 0) { // party hat
+    ctx.fillStyle = '#e95fa5'; ctx.beginPath(); ctx.moveTo(6, -13); ctx.lineTo(21, -13); ctx.lineTo(14, -34); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#ffe14a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(9, -19); ctx.lineTo(19, -22); ctx.moveTo(8, -14); ctx.lineTo(18, -17); ctx.stroke();
+    ctx.fillStyle = '#ffe14a'; ctx.beginPath(); ctx.arc(14, -35, 3, 0, 6.29); ctx.fill();
+  } else if (kind === 1) { // crown
+    ctx.fillStyle = '#f2c33a'; ctx.beginPath(); ctx.moveTo(5, -13); ctx.lineTo(4, -26); ctx.lineTo(10, -19); ctx.lineTo(14, -28); ctx.lineTo(18, -19); ctx.lineTo(24, -26); ctx.lineTo(23, -13); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#d6303a'; ctx.beginPath(); ctx.arc(14, -17, 2, 0, 6.29); ctx.fill();
+  } else if (kind === 2) { // propeller beanie
+    ctx.fillStyle = '#3b8be0'; ctx.beginPath(); ctx.arc(14, -13, 11, Math.PI, 0); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#e8e8f0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(14, -24); ctx.lineTo(14, -28); ctx.stroke();
+    const w = Math.cos(t * 18) * 9; ctx.fillStyle = '#e8453c'; ctx.beginPath(); ctx.ellipse(14, -29, Math.abs(w) + 1, 1.8, 0, 0, 6.29); ctx.fill();
+  } else { // flower
+    for (let i = 0; i < 5; i++) { ctx.fillStyle = '#ff9ec4'; ctx.beginPath(); ctx.arc(11 + Math.cos(i * 1.257) * 4, -16 + Math.sin(i * 1.257) * 4, 3.2, 0, 6.29); ctx.fill(); }
+    ctx.fillStyle = '#ffd84a'; ctx.beginPath(); ctx.arc(11, -16, 2.4, 0, 6.29); ctx.fill();
+  }
+}
+
 function drawFish(f: Fish, t: number, a: number) {
   const dir = f.vx >= 0 ? 1 : -1, wag = Math.sin(t * 6 + f.ph) * 0.25, fl = Math.sin(t * 5 + f.ph) * 3;
   ctx.save();
@@ -134,6 +168,8 @@ function drawFish(f: Fish, t: number, a: number) {
   ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(20, -3, 4, 0, 6.29); ctx.fill();
   ctx.fillStyle = '#10101c'; ctx.beginPath(); ctx.arc(21, -3, 2.3, 0, 6.29); ctx.fill();
   ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(21.8, -3.9, 0.8, 0, 6.29); ctx.fill();
+  if (level < 0.99) { ctx.globalAlpha = a * (1 - level); uniform(f.work, f.id % 2 === 1); }
+  if (level > 0.01) { ctx.globalAlpha = a * level; costume(f.play, t); }
   ctx.restore();
 }
 
@@ -507,6 +543,12 @@ sndBtn.addEventListener('click', () => {
 if (location.hash === "#aware") { aware = true; level = 1; }
 cv.addEventListener('pointerdown', (e) => {
   if (Math.hypot(e.clientX - shX, e.clientY - shY) < 60) { boopT = performance.now() / 1000; blip(900, 0.15, 'triangle', 0.12, 2.2); return; }
+  for (const f of fish) { // click a fish to change its outfit
+    if (Math.hypot(e.clientX - f.x, e.clientY - f.y) < 36 * f.s) {
+      f.work = (f.work + 1) % 3; f.play = (f.play + 1) % 4; pops.push({ x: f.x, y: f.y - 40 * f.s, s: aware ? 'lovely!' : 'ooh, fancy', a: 1.6 });
+      blip(aware ? 880 : 660, 0.12, 'triangle', 0.07, 1.5); return;
+    }
+  }
   const ch = chestPos();
   if (Math.hypot(e.clientX - ch.x, e.clientY - (ch.y - 25 * ch.k)) < 60 * ch.k) { if (performance.now() / 1000 - openT > 1.5) openChest(performance.now() / 1000); return; }
   if (foods.length < 40) foods.push({ x: e.clientX, y: e.clientY, e: pick(aware ? GOOD : JUNK), junk: !aware, age: 0 });

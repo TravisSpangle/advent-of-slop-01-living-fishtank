@@ -67,7 +67,6 @@ const WATER = [
   'This is water.', 'What the hell is water?', 'The most obvious realities are the hardest to see.',
   'You get to decide what to pay attention to.', 'Everyone else in the tank is fighting a hard battle too.',
   'It is about the real value of a real education... it is about being conscious and aware.',
-  'This is water. This is water.',
 ];
 let capI = 0, capT = 0;
 const setCap = (s: string) => { capEl.style.opacity = '0'; setTimeout(() => { capEl.textContent = s; capEl.style.opacity = '1'; }, 400); };
@@ -627,7 +626,7 @@ function startMusic() {
 // ---- PA announcements: fuzzy and tired when busy, clear and kind when aware ----
 const NASAL = (t: string) => '\u0001' + t; // marks a line for the high, nasal voice
 const PA_BUSY = [
-  NASAL('Cleanup on aisle nine.'), 'Attention customers: there is a child who is lost at the customer service counter. Please get here before the butcher.',
+  NASAL('Cleanup on aisle nine.'), 'Attention customers: there is a child who is lost at the customer service counter.',
   NASAL('Cleanup on aisle nine. Aisle nine.'), 'Would the owner of a blue fish please report to the front of the tank.',
   'Aisle seven is out of patience. Aisle nine is out of everything.', 'Please keep your carts to the right of the current.',
   NASAL('Cleanup on aisle nine. Again.'), 'Attention customers: the line is now longer.',
@@ -671,7 +670,7 @@ function blip(f: number, d: number, type: OscillatorType, v: number, slide = 1) 
 }
 
 // ---- controls ----
-const label = () => { awareBtn.textContent = aware ? 'go back to default settings' : 'what the hell is water?'; };
+const label = () => { awareBtn.textContent = aware ? 'have a bad day' : 'what the hell is water?'; };
 const toggle = () => { aware = !aware; capT = -99; label(); applyAudio(); };
 awareBtn.addEventListener('click', toggle);
 addEventListener('keydown', (e) => { if (e.code === 'Space') { e.preventDefault(); toggle(); } });

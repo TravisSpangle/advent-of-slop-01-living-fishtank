@@ -103,27 +103,106 @@ const motes: Mote[] = Array.from({ length: 90 }, () => ({ x: rnd(0, 1), y: rnd(0
 const flow = (x: number, y: number, t: number) => Math.sin(y * 0.006 + t * 0.4) * 0.35 + Math.sin((x + y) * 0.003 - t * 0.25) * 0.2;
 
 function drawFish(f: Fish, t: number, a: number) {
-  const dir = f.vx >= 0 ? 1 : -1;
-  const wag = Math.sin(t * 6 + f.ph) * 0.25;
+  const dir = f.vx >= 0 ? 1 : -1, wag = Math.sin(t * 6 + f.ph) * 0.25, fl = Math.sin(t * 5 + f.ph) * 3;
   ctx.save();
-  ctx.translate(f.x, f.y); ctx.scale(dir * f.s, f.s); ctx.rotate(f.vy * 0.15);
+  ctx.translate(f.x, f.y); ctx.scale(dir * f.s, f.s); ctx.rotate(f.vy * 0.15); ctx.globalAlpha = a;
   // unaware: saturated, sharp, self-important. aware: they dim and become part of the scene.
-  const sat = 85 - level * 35, lig = 58 - level * 12;
-  ctx.fillStyle = `hsla(${f.hue},${sat}%,${lig}%,${a})`;
-  ctx.beginPath(); ctx.ellipse(0, 0, 26, 12, 0, 0, 6.29); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(-22, 0); ctx.lineTo(-40, -11 + wag * 20); ctx.lineTo(-40, 11 + wag * 20); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = `rgba(10,10,20,${a})`; ctx.beginPath(); ctx.arc(14, -3, 2.2, 0, 6.29); ctx.fill();
+  const sat = 85 - level * 35, lig = 56 - level * 10, h = f.hue;
+  const body = ctx.createLinearGradient(0, -15, 0, 15);
+  body.addColorStop(0, `hsl(${h},${sat}%,${lig - 14}%)`); body.addColorStop(0.55, `hsl(${h},${sat}%,${lig}%)`); body.addColorStop(1, `hsl(${h + 10},${sat - 15}%,${lig + 24}%)`);
+  const fin = `hsla(${h - 8},${sat}%,${lig - 8}%,0.85)`;
+  // tail
+  ctx.fillStyle = fin; ctx.beginPath(); ctx.moveTo(-18, 0);
+  ctx.bezierCurveTo(-28, -4, -36, -16 + wag * 20, -46, -14 + wag * 26); ctx.bezierCurveTo(-40, -4, -40, 4, -46, 14 + wag * 26);
+  ctx.bezierCurveTo(-36, 16 + wag * 20, -28, 4, -18, 0); ctx.fill();
+  // dorsal + belly fins
+  ctx.beginPath(); ctx.moveTo(10, -12); ctx.quadraticCurveTo(0, -27 + fl * 0.5, -17, -8); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(4, 12); ctx.quadraticCurveTo(-2, 21, -10, 10); ctx.closePath(); ctx.fill();
+  // body
+  ctx.fillStyle = body; ctx.beginPath(); ctx.moveTo(30, 1);
+  ctx.bezierCurveTo(24, -15, -4, -17, -22, -4); ctx.lineTo(-22, 4); ctx.bezierCurveTo(-4, 17, 22, 15, 30, 1); ctx.fill();
+  // stripes + scale sheen
+  ctx.strokeStyle = `hsla(${h},${sat}%,${lig - 22}%,0.35)`; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
+  for (const x of [-8, 2]) { ctx.beginPath(); ctx.moveTo(x, -12); ctx.quadraticCurveTo(x - 4, 0, x, 12); ctx.stroke(); }
+  ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-12, -9); ctx.quadraticCurveTo(6, -14, 22, -6); ctx.stroke();
+  // gill + side fin
+  ctx.strokeStyle = 'rgba(0,0,0,0.22)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(13, 1, 9, -1, 1); ctx.stroke();
+  ctx.fillStyle = fin; ctx.beginPath(); ctx.ellipse(4, 4, 9, 4, 0.5 + fl * 0.05, 0, 6.29); ctx.fill();
+  // eye
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(20, -3, 4, 0, 6.29); ctx.fill();
+  ctx.fillStyle = '#10101c'; ctx.beginPath(); ctx.arc(21, -3, 2.3, 0, 6.29); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(21.8, -3.9, 0.8, 0, 6.29); ctx.fill();
   ctx.restore();
+}
+
+// ---- set dressing: sand, pebbles, rocks, plants, surface ----
+interface Peb { x: number; y: number; r: number; h: number; l: number; }
+const PEBS: Peb[] = Array.from({ length: 70 }, () => ({ x: rnd(0, 1), y: rnd(0, 1), r: rnd(2, 6), h: rnd(20, 50), l: rnd(0, 18) }));
+const ROCKS: Peb[] = Array.from({ length: 4 }, (_, i) => ({ x: (i + rnd(0.2, 0.8)) / 4, y: 0.2, r: rnd(18, 34), h: rnd(200, 230), l: 0 }));
+interface Plant { x: number; h: number; w: number; hue: number; back: boolean; ph: number; }
+const PLANTS: Plant[] = Array.from({ length: 16 }, (_, i) => ({ x: (i + rnd(0.1, 0.9)) / 16, h: rnd(70, 190), w: rnd(5, 9), hue: rnd(95, 150), back: i % 2 === 0, ph: rnd(0, 6.28) }));
+const floorTop = () => H - 55;
+
+function drawFloor(t: number) {
+  const top = floorTop();
+  ctx.beginPath(); ctx.moveTo(0, H); ctx.lineTo(0, top);
+  for (let x = 0; x <= W + 20; x += 20) ctx.lineTo(x, top + Math.sin(x * 0.013) * 6 + Math.sin(x * 0.04) * 2);
+  ctx.lineTo(W, H); ctx.closePath();
+  const g = ctx.createLinearGradient(0, top - 8, 0, H);
+  g.addColorStop(0, `hsl(40,${16 + level * 24}%,${30 + level * 12}%)`); g.addColorStop(1, `hsl(35,${12 + level * 14}%,${13 + level * 6}%)`);
+  ctx.fillStyle = g; ctx.fill();
+  for (const r of ROCKS) {
+    const x = r.x * W, y = top + 14, rg = ctx.createRadialGradient(x - r.r * 0.3, y - r.r * 0.5, 2, x, y, r.r * 1.3);
+    rg.addColorStop(0, `hsl(${r.h},${8 + level * 14}%,${46 + level * 6}%)`); rg.addColorStop(1, `hsl(${r.h},${8 + level * 14}%,${16 + level * 4}%)`);
+    ctx.fillStyle = rg; ctx.beginPath(); ctx.ellipse(x, y, r.r * 1.4, r.r * 0.8, 0, Math.PI, 0); ctx.fill();
+  }
+  for (const p of PEBS) {
+    const x = p.x * W, y = top + 10 + p.y * (H - top - 16);
+    ctx.fillStyle = `hsl(${p.h},${10 + level * 20}%,${34 + p.l}%)`; ctx.beginPath(); ctx.ellipse(x, y, p.r * 1.3, p.r, 0, 0, 6.29); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.beginPath(); ctx.ellipse(x - p.r * 0.35, y - p.r * 0.35, p.r * 0.45, p.r * 0.3, 0, 0, 6.29); ctx.fill();
+  }
+  if (level > 0.01) { // caustics: the light, dancing on the sand
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = `rgba(190,240,255,${0.16 * level})`; ctx.lineWidth = 2;
+    for (let i = 0; i < 16; i++) {
+      const x = ((i + 0.5) / 16) * W + Math.sin(t * 0.6 + i) * 30;
+      ctx.beginPath(); ctx.ellipse(x, top + 18 + Math.sin(t + i * 2) * 6, 28 + Math.sin(t * 0.8 + i) * 10, 6, 0, 0, 6.29); ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+
+function drawPlants(back: boolean, t: number) {
+  const amp = 3 + level * 16; // unaware: stiff and still. aware: swaying in the current.
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const p of PLANTS) {
+    if (p.back !== back) continue;
+    const bx = p.x * W, by = floorTop() + 8, n = 9;
+    ctx.strokeStyle = `hsl(${p.hue},${22 + level * 38}%,${(back ? 18 : 26) + level * 10}%)`; ctx.lineWidth = p.w;
+    ctx.beginPath(); ctx.moveTo(bx, by);
+    for (let j = 1; j <= n; j++) ctx.lineTo(bx + Math.sin(t * 0.9 + p.ph + j * 0.5) * amp * (j / n), by - j * (p.h / n));
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.lineWidth = p.w * 0.3; ctx.stroke();
+  }
+}
+
+function drawSurface(t: number) {
+  ctx.beginPath(); ctx.moveTo(0, 0);
+  for (let x = 0; x <= W + 20; x += 20) ctx.lineTo(x, 14 + Math.sin(x * 0.02 + t * 1.5) * 4 + Math.sin(x * 0.05 - t) * 2);
+  ctx.lineTo(W, 0); ctx.closePath(); ctx.fillStyle = `rgba(210,245,255,${0.22 * level})`; ctx.fill();
+  ctx.strokeStyle = `rgba(255,255,255,${0.55 * level})`; ctx.lineWidth = 2; ctx.stroke();
 }
 
 function drawSeahorse(x: number, y: number, dir: number, sc: number, t: number) {
   ctx.save(); ctx.translate(x, y); ctx.scale(dir * sc, sc); ctx.rotate(Math.sin(t * 1.2) * 0.06); ctx.lineCap = 'round';
   const col = `hsl(320,${70 - level * 30}%,${62 - level * 12}%)`, lt = `hsl(335,${75 - level * 30}%,${80 - level * 12}%)`;
   ctx.strokeStyle = col; ctx.fillStyle = col;
+  ctx.fillStyle = `hsla(335,${75 - level * 30}%,${72 - level * 12}%,0.6)`; ctx.beginPath(); ctx.moveTo(-8, -4); // dorsal fin, fluttering
+  for (let i = 0; i <= 4; i++) ctx.lineTo(-22 - Math.sin(t * 9 + i) * 3, 4 + i * 6); ctx.lineTo(-8, 28); ctx.closePath(); ctx.fill(); ctx.fillStyle = col;
   ctx.lineWidth = 22; ctx.beginPath(); ctx.moveTo(0, -30); ctx.bezierCurveTo(-14, -10, -10, 20, 6, 36); ctx.stroke(); // body
   ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(6, 36); ctx.bezierCurveTo(16, 48, 10, 62, -2, 58); ctx.bezierCurveTo(-10, 56, -8, 48, -2, 48); ctx.stroke(); // tail
   ctx.beginPath(); ctx.ellipse(2, -38, 13, 11, 0.2, 0, 6.29); ctx.fill(); // head
   ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(10, -36); ctx.lineTo(28, -34); ctx.stroke(); // snout
+  ctx.strokeStyle = `hsla(320,${60 - level * 25}%,${42 - level * 8}%,0.5)`; ctx.lineWidth = 2; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(-8, 8 + i * 7); ctx.lineTo(-1 + i, 10 + i * 7); ctx.stroke(); }
   ctx.fillStyle = lt; for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.arc(-16 + Math.sin(i) * 1.5, -22 + i * 11, 3.5, 0, 6.29); ctx.fill(); } // crest
   ctx.beginPath(); ctx.ellipse(6, 2, 15, 16, 0, 0, 6.29); ctx.fill(); // pouch
   ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(6, -3, 8, 9, 0, 0, 6.29); ctx.fill(); // baby
@@ -176,16 +255,19 @@ function frame(ms: number) {
     for (let i = bubs.length - 1; i >= 0; i--) {
       const b = bubs[i]!; b.y -= b.v; b.x += Math.sin(t * 2 + b.w) * 0.3;
       if (b.y < -10) { bubs.splice(i, 1); continue; }
-      ctx.strokeStyle = `rgba(220,245,255,${0.6 * level})`; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, 6.29); ctx.stroke();
+      ctx.fillStyle = `rgba(220,245,255,${0.12 * level})`; ctx.strokeStyle = `rgba(220,245,255,${0.6 * level})`; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, 6.29); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = `rgba(255,255,255,${0.8 * level})`; ctx.beginPath(); ctx.arc(b.x - b.r * 0.35, b.y - b.r * 0.35, Math.max(0.8, b.r * 0.22), 0, 6.29); ctx.fill();
     }
   }
+
+  drawFloor(t); drawPlants(true, t);
 
   // food sinks; junk sinks faster
   ctx.save(); ctx.font = '26px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (let i = foods.length - 1; i >= 0; i--) {
     const o = foods[i]!; o.age += 1 / 60;
     if (o.age > 25) { foods.splice(i, 1); continue; }
-    if (o.y < H - 45) { o.y += o.junk ? 1.1 : 0.7; o.x += Math.sin(t * 2 + o.age) * 0.3 + flow(o.x, o.y, t) * level * 0.8; }
+    if (o.y < H - 68) { o.y += o.junk ? 1.1 : 0.7; o.x += Math.sin(t * 2 + o.age) * 0.3 + flow(o.x, o.y, t) * level * 0.8; }
     ctx.globalAlpha = Math.min(1, (25 - o.age) / 3); ctx.fillText(o.e, o.x, o.y);
   }
   ctx.restore();
@@ -205,7 +287,7 @@ function frame(ms: number) {
     }
     f.x += f.vx * (1.3 - level * 0.5) + flow(f.x, f.y, t) * level * 0.8; f.y += f.vy;
     if (f.x > W + 60) { f.x = -60; } else if (f.x < -60) { f.x = W + 60; }
-    f.y = Math.max(40, Math.min(H - 40, f.y));
+    f.y = Math.max(40, Math.min(H - 68, f.y));
     drawFish(f, t, 1 - level * 0.25);
   }
 
@@ -222,6 +304,9 @@ function frame(ms: number) {
     const q = pops[i]!; q.y -= 0.6; q.a -= 0.012; if (q.a <= 0) { pops.splice(i, 1); continue; }
     ctx.fillStyle = `rgba(255,255,255,${q.a})`; ctx.fillText(q.s, q.x, q.y);
   }
+
+  drawPlants(false, t);
+  if (level > 0.01) drawSurface(t);
 
   // third layer: compassion. Look closely at any fish and you see what it is carrying.
   let near: Fish | null = null, nd = 70;

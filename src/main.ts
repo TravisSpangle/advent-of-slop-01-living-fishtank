@@ -45,8 +45,12 @@ let capI = 0, capT = 0;
 const setCap = (s: string) => { capEl.style.opacity = '0'; setTimeout(() => { capEl.textContent = s; capEl.style.opacity = '1'; }, 400); };
 
 // ---- fish ----
-interface Fish { x: number; y: number; vx: number; vy: number; s: number; hue: number; ph: number; }
-const fish: Fish[] = Array.from({ length: 9 }, () => ({
+const BATTLES = ['is having a rough Tuesday. maybe be nice.','just learned to swim in a circle. very proud.','is trying their best at this.','didn\'t sleep well, but showed up anyway.','is on the way to see a friend.','is humming a song nobody else can hear.','has a tiny worry. it will pass.','is quietly rooting for you.','just wants a snack and a good nap.'];
+let mx = -999, my = -999;
+addEventListener('pointermove', (e) => { mx = e.clientX; my = e.clientY; });
+addEventListener('pointerdown', (e) => { mx = e.clientX; my = e.clientY; });
+interface Fish { x: number; y: number; vx: number; vy: number; id: number; s: number; hue: number; ph: number; }
+const fish: Fish[] = Array.from({ length: 9 }, (_, id) => ({ id,
   x: rnd(0, 1) * innerWidth, y: rnd(0.2, 0.8) * innerHeight, vx: rnd(-1, 1) || 0.5, vy: 0,
   s: rnd(0.7, 1.5), hue: rnd(10, 50) + (Math.random() < 0.3 ? 170 : 0), ph: rnd(0, 6.28),
 }));
@@ -122,6 +126,19 @@ function frame(ms: number) {
     if (f.x > W + 60) { f.x = -60; } else if (f.x < -60) { f.x = W + 60; }
     f.y = Math.max(40, Math.min(H - 40, f.y));
     drawFish(f, t, 1 - level * 0.25);
+  }
+
+  // third layer: compassion. Look closely at any fish and you see what it is carrying.
+  let near: Fish | null = null, nd = 70;
+  if (level > 0.6) for (const f of fish) { const d = Math.hypot(f.x - mx, f.y - my); if (d < nd) { nd = d; near = f; } }
+  if (near) {
+    const f = near, pulse = 1 + Math.sin(t * 3) * 0.08;
+    ctx.strokeStyle = 'rgba(255,240,200,0.8)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(f.x, f.y, 42 * f.s * pulse, 0, 6.29); ctx.stroke();
+    const g2 = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, 90); g2.addColorStop(0, 'rgba(255,240,200,0.25)'); g2.addColorStop(1, 'rgba(255,240,200,0)');
+    ctx.fillStyle = g2; ctx.fillRect(f.x - 90, f.y - 90, 180, 180);
+    ctx.font = 'italic 17px Georgia,serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff6dc'; ctx.shadowColor = '#000'; ctx.shadowBlur = 8;
+    const tx = Math.max(150, Math.min(W - 150, f.x)); ctx.fillText('this one ' + BATTLES[f.id % BATTLES.length]!, tx, f.y - 50 * f.s); ctx.shadowBlur = 0;
+    f.vx *= 0.9; // you slow down when you really look
   }
 
   // glass: the container, only visible when you notice it

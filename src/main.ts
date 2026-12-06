@@ -122,7 +122,7 @@ const SH_AWARE: [string, string][] = [
   ['I like it a lot. Not the line. The water.', 'i like it too.'],
   ['Why is everything so blue?', "because we're in it, dad."],
 ];
-let shX = 0, shY = 0, boopT = -99;
+let shX = 0, shY = 0, boopT = -99, bitT = -99, nextBit = 25, lastBeat = -1; // bit = the sing-along
 
 interface Mote { x: number; y: number; z: number; }
 const motes: Mote[] = Array.from({ length: 90 }, () => ({ x: rnd(0, 1), y: rnd(0, 1), z: rnd(0.2, 1) }));
@@ -496,8 +496,18 @@ function frame(ms: number) {
   const sc = Math.max(0.8, Math.min(1.4, H / 600));
   shX = W * 0.5 + Math.sin(t * 0.1) * W * 0.3; shY = H * 0.5 + Math.sin(t * 0.45) * 26;
   drawSeahorse(shX, shY, Math.cos(t * 0.1) >= 0 ? 1 : -1, sc, t);
+  if (t > nextBit && t - boopT > 2) { // the sing-along: dad and baby go back and forth, a fish stuck between them
+    bitT = t; nextBit = t + rnd(55, 90); lastBeat = -1;
+    let nf: Fish | null = null, nd = 1e9; for (const f of fish) { const d = Math.hypot(f.x - shX, f.y - shY); if (d < nd) { nd = d; nf = f; } }
+    if (nf) pops.push({ x: nf.x, y: nf.y - 40 * nf.s, s: aware ? '(i was just passing through)' : '(this is not my song)', a: 1.8 });
+  }
   const pairs = aware ? SH_AWARE : SH_BUSY, pr = pairs[Math.floor(t / 8) % pairs.length]!, boop = t - boopT < 1.3;
   if (boop) { speech('boop!', shX, shY - 80 * sc); speech('eek!', shX + 70, shY - 10); }
+  else if (t - bitT < 4) { // mock - YAH - mock - YAH (aware: wa - TER - wa - TER)
+    const b = Math.floor((t - bitT) / 0.5), dad = b % 2 === 0;
+    if (b !== lastBeat) { lastBeat = b; blip(dad ? 300 : 520, 0.18, 'triangle', 0.08, dad ? 1 : 1.3); }
+    speech(dad ? (aware ? 'wa' : 'mock') : (aware ? 'TER!' : 'YAH!'), dad ? shX : shX + 60, dad ? shY - 80 * sc : shY - 10);
+  }
   else if (t % 8 < 4) speech(pr[0], shX, shY - 80 * sc);
   else speech(pr[1], shX + 60, shY - 10);
   octx.font = '16px Georgia,serif'; octx.textAlign = 'center';

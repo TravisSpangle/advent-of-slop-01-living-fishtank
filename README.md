@@ -6,10 +6,18 @@ commencement speech, *This Is Water*.
 
 Controls: button or space bar toggles awareness. "sound" turns on audio (browsers need a click first).
 
+Click the tank to drop food: junk when busy, salad when aware. Click the seahorse for a boop.
+
+## Ideas for later
+
+- Hats and accessories on the fish (monocles, sunglasses).
+- Treasure chest that burps bubbles.
+
 ## Sources
 
 - Speech: David Foster Wallace, [*This Is Water*](https://en.wikipedia.org/wiki/This_Is_Water) (2005). A few short
   phrases are quoted or paraphrased in captions.
+- Seahorse lines in busy mode are short quotes from *Dumb and Dumber* (1994) or in its spirit; the aware-mode lines are original.
 - No external images or audio. Graphics are canvas, sound is synthesized with WebAudio (brown noise + bubble blips).
 
 ## How it was made

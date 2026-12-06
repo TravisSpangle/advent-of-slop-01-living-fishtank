@@ -56,6 +56,46 @@ const fish: Fish[] = Array.from({ length: 9 }, (_, id) => ({ id,
 }));
 interface Bub { x: number; y: number; r: number; v: number; w: number; }
 const bubs: Bub[] = [];
+// ---- food: junk when busy, salad when aware ----
+interface Food { x: number; y: number; e: string; junk: boolean; age: number; }
+const foods: Food[] = [];
+const JUNK = ['🍕', '🍔', '🌭', '🍟', '🍩', '🍗'], GOOD = ['🥗', '🥦', '🥕', '🍎', '🥑', '🍓', '🥬'];
+interface Pop { x: number; y: number; s: string; a: number; }
+const pops: Pop[] = [];
+const MINE = ['MINE!', 'mine mine mine', 'move!', 'gimme!!'], THANKS = ['thank you', 'mmm', 'so good', 'enough for all'];
+const pick = <T>(a: T[]): T => a[Math.floor(Math.random() * a.length)]!;
+
+// ---- the seahorse dad and the baby in his pouch ----
+const SH_BUSY: [string, string][] = [
+  ["So you're telling me there's a chance!", 'Yeah!! A chance!!'],
+  ['I like it a lot.', 'me too. what is it.'],
+  ['Big Gulps, huh? Welp, see ya later!', 'see ya later!'],
+  ['Most annoying sound in the world!', 'AAAAHHH'],
+  ['We got no food, we got no jobs...', 'we got no tank!'],
+  ["Just when I thought you couldn't possibly be any dumber...", '...and totally redeem yourself!'],
+  ['We landed on the moon!', "it's a ceiling, dad."],
+  ['I got worms!', 'those are the plants, dad.'],
+  ["...our pets' heads are falling off!", 'ew.'],
+  ["Hey, look, a fish! Wait... I'm a fish.", 'yes dad.'],
+  ["I've been swimming in circles for hours. Why am I back here?", "it's a tank, dad."],
+  ["I'm hungry. Are you hungry? I'm hungry.", 'same.'],
+];
+const SH_AWARE: [string, string][] = [
+  ['Is the water wet? Or is wet the water?', "dad. it's both. it's everything."],
+  ['I forgot what I was thinking, so I thought about that.', 'that counts, dad.'],
+  ['Choose what to look at! I chose... that rock.', 'great rock, dad.'],
+  ["So you're telling me the other fish have problems too?", 'yeah dad. be nice.'],
+  ['I waited in line for hours! It was a bubble.', 'still. breathe.'],
+  ['I thought the glass was the ocean. It is a very clear wall!', 'now you see it.'],
+  ['Whoa. The current has been carrying me this whole time.', 'thanks, current.'],
+  ['I just noticed my own fins! They were always there!', 'good eye, dad.'],
+  ['Every bubble is going somewhere. Same as me.', 'deep, dad.'],
+  ['That fish looked at me funny. Maybe they had a long day.', "that's the whole speech, dad."],
+  ['I like it a lot. Not the line. The water.', 'i like it too.'],
+  ['Why is everything so blue?', "because we're in it, dad."],
+];
+let shX = 0, shY = 0, boopT = -99;
+
 interface Mote { x: number; y: number; z: number; }
 const motes: Mote[] = Array.from({ length: 90 }, () => ({ x: rnd(0, 1), y: rnd(0, 1), z: rnd(0.2, 1) }));
 
@@ -74,6 +114,28 @@ function drawFish(f: Fish, t: number, a: number) {
   ctx.beginPath(); ctx.moveTo(-22, 0); ctx.lineTo(-40, -11 + wag * 20); ctx.lineTo(-40, 11 + wag * 20); ctx.closePath(); ctx.fill();
   ctx.fillStyle = `rgba(10,10,20,${a})`; ctx.beginPath(); ctx.arc(14, -3, 2.2, 0, 6.29); ctx.fill();
   ctx.restore();
+}
+
+function drawSeahorse(x: number, y: number, dir: number, sc: number, t: number) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(dir * sc, sc); ctx.rotate(Math.sin(t * 1.2) * 0.06); ctx.lineCap = 'round';
+  const col = `hsl(320,${70 - level * 30}%,${62 - level * 12}%)`, lt = `hsl(335,${75 - level * 30}%,${80 - level * 12}%)`;
+  ctx.strokeStyle = col; ctx.fillStyle = col;
+  ctx.lineWidth = 22; ctx.beginPath(); ctx.moveTo(0, -30); ctx.bezierCurveTo(-14, -10, -10, 20, 6, 36); ctx.stroke(); // body
+  ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(6, 36); ctx.bezierCurveTo(16, 48, 10, 62, -2, 58); ctx.bezierCurveTo(-10, 56, -8, 48, -2, 48); ctx.stroke(); // tail
+  ctx.beginPath(); ctx.ellipse(2, -38, 13, 11, 0.2, 0, 6.29); ctx.fill(); // head
+  ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(10, -36); ctx.lineTo(28, -34); ctx.stroke(); // snout
+  ctx.fillStyle = lt; for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.arc(-16 + Math.sin(i) * 1.5, -22 + i * 11, 3.5, 0, 6.29); ctx.fill(); } // crest
+  ctx.beginPath(); ctx.ellipse(6, 2, 15, 16, 0, 0, 6.29); ctx.fill(); // pouch
+  ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(6, -3, 8, 9, 0, 0, 6.29); ctx.fill(); // baby
+  ctx.lineWidth = 4; ctx.strokeStyle = col; ctx.beginPath(); ctx.moveTo(10, -3); ctx.lineTo(18, -2); ctx.stroke();
+  ctx.fillStyle = '#12121c'; ctx.beginPath(); ctx.arc(8, -6, 1.8, 0, 6.29); ctx.fill(); ctx.beginPath(); ctx.arc(5, -41, 3, 0, 6.29); ctx.fill(); // eyes
+  ctx.restore();
+}
+function speech(text: string, x: number, y: number) {
+  ctx.save(); ctx.font = '15px Georgia,serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const w = ctx.measureText(text).width + 22, cx = Math.max(w / 2 + 8, Math.min(W - w / 2 - 8, x));
+  ctx.fillStyle = 'rgba(255,255,255,0.92)'; ctx.beginPath(); ctx.roundRect(cx - w / 2, y - 15, w, 30, 14); ctx.fill();
+  ctx.fillStyle = '#1b2230'; ctx.fillText(text, cx, y + 1); ctx.restore();
 }
 
 function frame(ms: number) {
@@ -118,14 +180,47 @@ function frame(ms: number) {
     }
   }
 
+  // food sinks; junk sinks faster
+  ctx.save(); ctx.font = '26px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (let i = foods.length - 1; i >= 0; i--) {
+    const o = foods[i]!; o.age += 1 / 60;
+    if (o.age > 25) { foods.splice(i, 1); continue; }
+    if (o.y < H - 45) { o.y += o.junk ? 1.1 : 0.7; o.x += Math.sin(t * 2 + o.age) * 0.3 + flow(o.x, o.y, t) * level * 0.8; }
+    ctx.globalAlpha = Math.min(1, (25 - o.age) / 3); ctx.fillText(o.e, o.x, o.y);
+  }
+  ctx.restore();
+
   // fish: swim, carried a little by the current
   for (const f of fish) {
     f.vx += (Math.sign(f.vx) * 1.1 - f.vx) * 0.01;
     f.vy += (flow(f.x, f.y, t) * level * 1.5 - f.vy) * 0.03 + Math.sin(t * 0.7 + f.ph) * 0.004;
+    let tgt: Food | null = null, td = 1e9;
+    for (const o of foods) { const d = Math.hypot(o.x - f.x, o.y - f.y); if (d < td) { td = d; tgt = o; } }
+    if (tgt && td < 320) { // only nearby fish notice; junk = hurried, salad = calm
+      f.vx += (Math.sign(tgt.x - f.x) * (tgt.junk ? 2 : 1.3) - f.vx) * 0.06; f.vy += (Math.max(-1.2, Math.min(1.2, (tgt.y - f.y) * 0.02)) - f.vy) * 0.05;
+      if (td < 24 * f.s) {
+        foods.splice(foods.indexOf(tgt), 1); blip(tgt.junk ? 180 : 520, 0.07, tgt.junk ? 'square' : 'sine', 0.06);
+        if (Math.random() < 0.5) pops.push({ x: f.x, y: f.y - 20, s: pick(tgt.junk ? MINE : THANKS), a: 1 });
+      }
+    }
     f.x += f.vx * (1.3 - level * 0.5) + flow(f.x, f.y, t) * level * 0.8; f.y += f.vy;
     if (f.x > W + 60) { f.x = -60; } else if (f.x < -60) { f.x = W + 60; }
     f.y = Math.max(40, Math.min(H - 40, f.y));
     drawFish(f, t, 1 - level * 0.25);
+  }
+
+  // seahorse dad + baby
+  const sc = Math.max(0.8, Math.min(1.4, H / 600));
+  shX = W * 0.5 + Math.sin(t * 0.1) * W * 0.3; shY = H * 0.5 + Math.sin(t * 0.45) * 26;
+  drawSeahorse(shX, shY, Math.cos(t * 0.1) >= 0 ? 1 : -1, sc, t);
+  const pairs = aware ? SH_AWARE : SH_BUSY, pr = pairs[Math.floor(t / 8) % pairs.length]!, boop = t - boopT < 1.3;
+  if (boop) { speech('boop!', shX, shY - 80 * sc); speech('eek!', shX + 70, shY - 10); }
+  else if (t % 8 < 4) speech(pr[0], shX, shY - 80 * sc);
+  else speech(pr[1], shX + 60, shY - 10);
+  ctx.font = '16px Georgia,serif'; ctx.textAlign = 'center';
+  for (let i = pops.length - 1; i >= 0; i--) {
+    const q = pops[i]!; q.y -= 0.6; q.a -= 0.012; if (q.a <= 0) { pops.splice(i, 1); continue; }
+    ctx.fillStyle = `rgba(255,255,255,${q.a})`; ctx.fillText(q.s, q.x, q.y);
   }
 
   // third layer: compassion. Look closely at any fish and you see what it is carrying.
@@ -189,6 +284,13 @@ function applyAudio() {
   water.gain.setTargetAtTime(aware ? 1.0 : 0.25, t, 0.8);
 }
 void bubTimer;
+function blip(f: number, d: number, type: OscillatorType, v: number, slide = 1) {
+  if (!ac || !soundOn) return;
+  const o = ac.createOscillator(), g = ac.createGain(), t0 = ac.currentTime; o.type = type;
+  o.frequency.setValueAtTime(f, t0); o.frequency.exponentialRampToValueAtTime(f * slide, t0 + d);
+  g.gain.setValueAtTime(v, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
+  o.connect(g).connect(master); o.start(t0); o.stop(t0 + d + 0.02);
+}
 
 // ---- controls ----
 const label = () => { awareBtn.textContent = aware ? 'go back to default settings' : 'what the hell is water?'; };
@@ -201,4 +303,8 @@ sndBtn.addEventListener('click', () => {
   sndBtn.textContent = `sound: ${soundOn ? 'on' : 'off'}`; sndBtn.setAttribute('aria-pressed', String(soundOn)); applyAudio();
 });
 if (location.hash === "#aware") { aware = true; level = 1; }
+cv.addEventListener('pointerdown', (e) => {
+  if (Math.hypot(e.clientX - shX, e.clientY - shY) < 60) { boopT = performance.now() / 1000; blip(900, 0.15, 'triangle', 0.12, 2.2); return; }
+  if (foods.length < 40) foods.push({ x: e.clientX, y: e.clientY, e: pick(aware ? GOOD : JUNK), junk: !aware, age: 0 });
+});
 label(); requestAnimationFrame(frame);

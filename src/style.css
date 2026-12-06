@@ -1,10 +1,10 @@
 html,body{margin:0;height:100%;background:#0b0f16;overflow:hidden;font-family:Georgia,'Times New Roman',serif;color:#e8eef5}
 #app{position:fixed;inset:0}
 #c{position:absolute;inset:0;width:100%;height:100%;display:block}
-#cap{position:absolute;left:0;right:0;bottom:16%;margin:0 auto;max-width:34em;padding:0 1em;text-align:center;font-size:clamp(1.1rem,2.6vw,1.9rem);
+#cap{pointer-events:none;position:absolute;left:0;right:0;bottom:16%;margin:0 auto;max-width:34em;padding:0 1em;text-align:center;font-size:clamp(1.1rem,2.6vw,1.9rem);
   font-style:italic;color:#9aa4ae;transition:opacity .4s,color 2s;text-shadow:0 1px 8px #000}
 #cap.aware{color:#e9fbff;font-style:normal;letter-spacing:.02em}
-#ui{position:absolute;left:0;right:0;bottom:3%;display:flex;gap:.8rem;justify-content:center;flex-wrap:wrap}
-#ui button{font:inherit;font-size:.95rem;color:#e8eef5;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.35);border-radius:999px;
+#ui{pointer-events:none;position:absolute;left:0;right:0;bottom:3%;display:flex;gap:.8rem;justify-content:center;flex-wrap:wrap}
+#ui button{pointer-events:auto;font:inherit;font-size:.95rem;color:#e8eef5;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.35);border-radius:999px;
   padding:.55em 1.2em;cursor:pointer;backdrop-filter:blur(4px)}
 #ui button:hover,#ui button:focus-visible{background:rgba(255,255,255,.18);outline:2px solid #fff;outline-offset:2px}

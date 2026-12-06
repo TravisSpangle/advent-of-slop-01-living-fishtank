@@ -7,6 +7,7 @@ if (app === null) throw new Error('Missing #app in index.html');
 app.innerHTML = `
   <canvas id="c"></canvas>
   <p id="cap" aria-live="polite"></p>
+  <p id="pa" aria-live="polite"></p>
   <div id="ui">
     <button id="aware" type="button"></button>
     <button id="snd" type="button" aria-pressed="false">sound: off</button>
@@ -15,6 +16,7 @@ const cv = document.querySelector<HTMLCanvasElement>('#c')!;
 const ctx = cv.getContext('2d')!;
 const capEl = document.querySelector<HTMLElement>('#cap')!;
 const awareBtn = document.querySelector<HTMLButtonElement>('#aware')!;
+const paEl = document.querySelector<HTMLElement>('#pa')!;
 const sndBtn = document.querySelector<HTMLButtonElement>('#snd')!;
 
 let W = 0, H = 0;
@@ -339,7 +341,7 @@ function frame(ms: number) {
 }
 
 // ---- sound: dry and small when unaware; open, deep water when aware ----
-let ac: AudioContext | null = null, lp: BiquadFilterNode, water: GainNode, master: GainNode;
+let ac: AudioContext | null = null, lp: BiquadFilterNode, water: GainNode, master: GainNode, muz: GainNode, lush: GainNode, noiseBuf: AudioBuffer;
 let soundOn = false, bubTimer = 0;
 function initAudio() {
   ac = new AudioContext();
@@ -350,11 +352,12 @@ function initAudio() {
   water = ac.createGain(); water.gain.value = 0.25; master = ac.createGain(); master.gain.value = 0;
   const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.value = 0.12; lg.gain.value = 60; lfo.connect(lg).connect(lp.frequency); lfo.start();
   src.connect(lp).connect(water).connect(master).connect(ac.destination); src.start();
+  startMusic();
   const bubble = () => {
     if (ac && soundOn) {
       const o = ac.createOscillator(), g = ac.createGain(), f = rnd(500, 1400), t0 = ac.currentTime;
       o.frequency.setValueAtTime(f, t0); o.frequency.exponentialRampToValueAtTime(f * 2.2, t0 + 0.08);
-      g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(0.06 * (0.1 + level), t0 + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.12);
+      g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(0.03 * (0.1 + level * 0.6), t0 + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.12);
       o.connect(g).connect(master); o.start(t0); o.stop(t0 + 0.15);
     }
     bubTimer = window.setTimeout(bubble, rnd(250, 1400) / (0.4 + level * 1.6));
@@ -365,10 +368,82 @@ function applyAudio() {
   if (!ac) return;
   const t = ac.currentTime;
   master.gain.setTargetAtTime(soundOn ? 0.9 : 0, t, 0.3);
-  lp.frequency.setTargetAtTime(aware ? 900 : 160, t, 0.8); // muffled -> open
-  water.gain.setTargetAtTime(aware ? 1.0 : 0.25, t, 0.8);
+  lp.frequency.setTargetAtTime(aware ? 550 : 160, t, 0.8); // muffled -> open
+  water.gain.setTargetAtTime(aware ? 0.4 : 0.25, t, 0.8);
+  muz.gain.setTargetAtTime(aware ? 0 : 1, t, 1.2); lush.gain.setTargetAtTime(aware ? 1 : 0, t, 1.2); // same tune, two ways of hearing it
 }
 void bubTimer;
+
+// ---- music: one tune. Busy = tinny supermarket muzak. Aware = the same notes, open and warm. ----
+const MEL = [329.63, 392, 440, 392, 329.63, 293.66, 261.63, 293.66, 329.63, 392, 440, 523.25, 440, 392, 329.63, 0];
+const CHORDS = [[130.81, 164.81, 196, 246.94], [110, 130.81, 164.81, 196], [87.31, 130.81, 174.61, 220], [130.81, 146.83, 196, 164.81]]; // Cmaj7 Am7 Fmaj7 Cadd9: all friendly to the melody
+function startMusic() {
+  const a = ac!, STEP = 0.3;
+  noiseBuf = a.createBuffer(1, a.sampleRate * 2, a.sampleRate);
+  const nd = noiseBuf.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+  muz = a.createGain(); lush = a.createGain(); lush.gain.value = 0;
+  const hp = a.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 700;
+  const tin = a.createBiquadFilter(); tin.type = 'lowpass'; tin.frequency.value = 2600;
+  muz.connect(hp).connect(tin).connect(master);
+  const ir = a.createBuffer(2, a.sampleRate * 3, a.sampleRate); // reverb: decaying noise
+  for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2.5); }
+  const verb = a.createConvolver(); verb.buffer = ir; const wet = a.createGain(); wet.gain.value = 0.3;
+  lush.connect(master); lush.connect(verb).connect(wet).connect(master);
+  const tone = (f: number, t0: number, dur: number, type: OscillatorType, v: number, att: number, dest: AudioNode, det = 0) => {
+    const o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.value = f; o.detune.value = det;
+    g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(v, t0 + att); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g).connect(dest); o.start(t0); o.stop(t0 + dur + 0.05);
+  };
+  let nextT = a.currentTime + 0.1, step = 0;
+  const sched = (n: number, t0: number) => {
+    const f = MEL[n % 16]!;
+    if (f) { tone(f, t0, 0.2, 'square', 0.035, 0.005, muz); tone(f, t0, 1.3, 'sine', 0.05, 0.03, lush); }
+    if (n % 2 === 1) { const s2 = a.createBufferSource(), g = a.createGain(), h = a.createBiquadFilter(); h.type = 'highpass'; h.frequency.value = 6000; s2.buffer = noiseBuf; // tick
+      g.gain.setValueAtTime(0.03, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.04); s2.connect(h).connect(g).connect(muz); s2.start(t0, rnd(0, 1), 0.05); }
+    if (n % 8 === 0) { const lp2 = a.createBiquadFilter(); lp2.type = 'lowpass'; lp2.frequency.value = 700; lp2.connect(lush);
+      for (const cf of CHORDS[(n / 8) % 4]!) { tone(cf * 2, t0, 2.8, 'sine', 0.018, 1.2, lp2, -3); tone(cf * 2, t0, 2.8, 'sine', 0.018, 1.2, lp2, 3); } }
+  };
+  setInterval(() => { while (nextT < a.currentTime + 0.4) { sched(step++, nextT); nextT += STEP; } }, 80);
+}
+
+// ---- PA announcements: fuzzy and tired when busy, clear and kind when aware ----
+const NASAL = (t: string) => '\u0001' + t; // marks a line for the high, nasal voice
+const PA_BUSY = [
+  NASAL('Cleanup on aisle nine.'), 'Attention customers: there is a child who is lost at the customer service counter. Please get here before the butcher.',
+  NASAL('Cleanup on aisle nine. Aisle nine.'), 'Would the owner of a blue fish please report to the front of the tank.',
+  'Aisle seven is out of patience. Aisle nine is out of everything.', 'Please keep your carts to the right of the current.',
+  NASAL('Cleanup on aisle nine. Again.'), 'Attention customers: the line is now longer.',
+];
+const PA_AWARE = [
+  'Attention customers: there is no cleanup on aisle nine. It is water. It was always water.', 'Attention: the person in front of you may be having a hard day. Please be kind.',
+  'Reminder: you decide what to pay attention to.', 'Aisle nine has been cleaned up. By you, noticing it.', 'This is a courtesy announcement. This is water.',
+];
+let paI = 0;
+function announce() {
+  const L = aware ? PA_AWARE : PA_BUSY, raw = L[paI++ % L.length]!, nasal = raw.startsWith('\u0001'), text = nasal ? raw.slice(1) : raw;
+  paEl.textContent = '📢 ' + text; paEl.className = 'show' + (aware ? ' clear' : ''); setTimeout(() => paEl.classList.remove('show'), 4500 + text.length * 70);
+  if (ac && soundOn) {
+    const t0 = ac.currentTime;
+    blip(aware ? 880 : 784, 0.5, 'sine', aware ? 0.05 : 0.08); setTimeout(() => blip(aware ? 1108 : 622, 0.7, 'sine', aware ? 0.05 : 0.08), 380);
+    setTimeout(() => {
+      if (!soundOn) return;
+      const dur = 1 + text.length * 0.075;
+      if (!aware) { // radio static under the voice
+        const n = ac!.createBufferSource(), g = ac!.createGain(), bp = ac!.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2200; bp.Q.value = 0.6;
+        n.buffer = noiseBuf; n.loop = true; const s0 = ac!.currentTime;
+        for (let i = 0; i < dur * 30; i++) g.gain.setValueAtTime(Math.random() * 0.05 * (Math.random() < 0.2 ? 2.5 : 1), s0 + i / 30);
+        g.gain.setValueAtTime(0, s0 + dur); n.connect(bp).connect(g).connect(master); n.start(s0); n.stop(s0 + dur);
+      }
+      if ('speechSynthesis' in window) {
+        const u = new SpeechSynthesisUtterance(text), v = speechSynthesis.getVoices().find((x) => /^en/i.test(x.lang));
+        if (v) u.voice = v; u.rate = aware ? 0.85 : nasal ? 1.1 : 0.95; u.pitch = aware ? 1 : nasal ? 1.8 : 0.75; u.volume = aware ? 0.8 : 0.55; speechSynthesis.speak(u);
+      }
+    }, 1000);
+    void t0;
+  }
+  setTimeout(announce, rnd(22000, 38000));
+}
+setTimeout(announce, 9000);
 function blip(f: number, d: number, type: OscillatorType, v: number, slide = 1) {
   if (!ac || !soundOn) return;
   const o = ac.createOscillator(), g = ac.createGain(), t0 = ac.currentTime; o.type = type;
@@ -385,6 +460,7 @@ addEventListener('keydown', (e) => { if (e.code === 'Space') { e.preventDefault(
 sndBtn.addEventListener('click', () => {
   if (!ac) initAudio();
   void ac!.resume(); soundOn = !soundOn;
+  if (!soundOn && 'speechSynthesis' in window) speechSynthesis.cancel();
   sndBtn.textContent = `sound: ${soundOn ? 'on' : 'off'}`; sndBtn.setAttribute('aria-pressed', String(soundOn)); applyAudio();
 });
 if (location.hash === "#aware") { aware = true; level = 1; }

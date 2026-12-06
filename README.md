@@ -18,7 +18,7 @@ Click the tank to drop food: junk when busy, salad when aware. Click the seahors
 - Speech: David Foster Wallace, [*This Is Water*](https://en.wikipedia.org/wiki/This_Is_Water) (2005). A few short
   phrases are quoted or paraphrased in captions.
 - Seahorse lines in busy mode are short quotes from *Dumb and Dumber* (1994) or in its spirit; the aware-mode lines are original.
-- No external images or audio. Graphics are canvas, sound is synthesized with WebAudio (brown noise + bubble blips).
+- No external images or audio. Graphics are canvas, sound is synthesized with WebAudio (brown noise, bubble blips, the tune, the PA chime and static); announcements use the browser's built-in speech voice.
 
 ## How it was made
 

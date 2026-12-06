@@ -1,32 +1,23 @@
-# My Advent of AI Slop entry
+# This Is Water: a living fishtank
 
-A template for [Advent of AI Slop](https://advent-of-slop.quesma.com): one small web page a day, 1 to 24 December
-2026, built with any AI tool and published on your own GitHub Pages. One copy of this template per day.
+Advent of AI Slop, day 1. A fishtank that shows only fish, until you ask "what the hell is water?" Then the water,
+the current, the light and the glass appear, and the sound opens up. After David Foster Wallace's 2005 Kenyon
+commencement speech, *This Is Water*.
 
-1. **Use this template** (the green button above) to make your own copy. Owner: you. Visibility: public. Name: the
-   one shown behind the day's door, such as `advent-of-slop-01-living-fishtank`.
-2. Switch on publishing, as below.
-3. Tell your coding agent what you want to build, and give it the instructions shown next to the day's idea.
+Controls: button or space bar toggles awareness. "sound" turns on audio (browsers need a click first).
 
-## Publishing
+## Sources
 
-Every push to `main` publishes the page at `https://<you>.github.io/<repository>/`. GitHub needs it switched on
-once per repository:
+- Speech: David Foster Wallace, [*This Is Water*](https://en.wikipedia.org/wiki/This_Is_Water) (2005). A few short
+  phrases are quoted or paraphrased in captions.
+- No external images or audio. Graphics are canvas, sound is synthesized with WebAudio (brown noise + bubble blips).
 
-- **Settings > Pages > Source: GitHub Actions**
-- or, with the GitHub CLI: `gh api -X POST "repos/{owner}/{repo}/pages" -f build_type=workflow`
+## How it was made
 
-If a "Publish" run failed before that, open it in the **Actions** tab and press **Re-run all jobs**.
-
-## More
-
-Step by step, from no GitHub account at all: [how to start](https://advent-of-slop.quesma.com/start/).
-
-It is Vite and TypeScript with pnpm, and a workflow that publishes every push to `main`. What you build is yours
-to choose. Details for you and your agent: [AGENTS.md](AGENTS.md).
+Claude Code with Claude Sonnet 5.5 (`claude-sonnet-5-5`), one session. Tokens used: not measured.
 
 ```sh
 pnpm install
-pnpm dev      # http://localhost:5173/
+pnpm dev
 pnpm build
 ```

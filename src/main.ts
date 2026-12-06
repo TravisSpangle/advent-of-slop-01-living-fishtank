@@ -339,18 +339,18 @@ function drawPlants(back: boolean, t: number) {
 }
 
 // ---- treasure chest: click it (or wait) and it burps bubbles ----
-let openT = -99, idleT = 14;
+let openT = -99, idleT = 14, burpRate = 0.15, burpDur = 2.2; // each burp gets its own strength and length
 const chestPos = () => ({ x: W * 0.8, y: floorTop() + 18, k: Math.max(0.8, Math.min(1.3, H / 600)) * 0.95 });
 const cbubs: Bub[] = [];
 function openChest(t: number) {
-  openT = t; const c = chestPos();
+  openT = t; burpRate = rnd(0.04, 0.3); burpDur = rnd(1.2, 2.6); const c = chestPos();
   pops.push({ x: c.x, y: c.y - 95 * c.k, s: aware ? '*blub blub*' : '*BURRRP*', a: 1.4 });
   if (aware) { blip(520, 0.35, 'sine', 0.05, 1.6); setTimeout(() => blip(780, 0.35, 'sine', 0.04, 1.5), 180); setTimeout(() => blip(1040, 0.45, 'sine', 0.03, 1.4), 360); }
   else { blip(320, 0.35, 'sawtooth', 0.03, 0.6); setTimeout(() => blip(120, 0.4, 'sawtooth', 0.09, 0.45), 380); }
 }
 function drawChest(t: number) {
-  const c = chestPos(), k = t - openT, lid = k < 2.2 ? Math.sin((k / 2.2) * Math.PI) : 0;
-  if (lid > 0.15 && Math.random() < 0.45) cbubs.push({ x: c.x + rnd(-24, 24) * c.k, y: c.y - 40 * c.k, r: rnd(3, 11), v: rnd(1, 2.6), w: rnd(0, 6) });
+  const c = chestPos(), k = t - openT, lid = k < burpDur ? Math.sin((k / burpDur) * Math.PI) : 0;
+  if (lid > 0.15 && Math.random() < burpRate * lid) { const u = Math.random(), r = u < 0.1 ? rnd(8, 12) : u < 0.35 ? rnd(4, 6) : rnd(1.5, 3.5); cbubs.push({ x: c.x + rnd(-22, 22) * c.k, y: c.y - 40 * c.k, r, v: rnd(0.8, 2.4) * (r > 7 ? 0.7 : 1), w: rnd(0, 6) }); } // mostly fizz, a big one about 1 in 10
   ctx.save(); ctx.translate(c.x, c.y); ctx.scale(c.k, c.k);
   const wood = ctx.createLinearGradient(0, -36, 0, 0);
   wood.addColorStop(0, `hsl(25,${45 - level * 15}%,${36 - level * 6}%)`); wood.addColorStop(1, `hsl(22,${45 - level * 15}%,${22 - level * 4}%)`);
@@ -370,7 +370,7 @@ function drawChest(t: number) {
   ctx.fillRect(38, -4, 14, 10); ctx.restore(); // lock
   ctx.restore();
   for (let i = cbubs.length - 1; i >= 0; i--) { // burped bubbles, visible in both moods
-    const b = cbubs[i]!; b.y -= b.v; b.x += Math.sin(t * 3 + b.w) * 0.5; b.r += 0.03;
+    const b = cbubs[i]!; b.y -= b.v; b.x += Math.sin(t * 3 + b.w) * 0.5; b.r += 0.01;
     if (b.y < -20) { cbubs.splice(i, 1); continue; }
     ctx.fillStyle = 'rgba(220,245,255,0.18)'; ctx.strokeStyle = 'rgba(230,248,255,0.75)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, 6.29); ctx.fill(); ctx.stroke();
     ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.beginPath(); ctx.arc(b.x - b.r * 0.35, b.y - b.r * 0.35, Math.max(1, b.r * 0.22), 0, 6.29); ctx.fill();

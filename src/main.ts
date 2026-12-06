@@ -77,8 +77,8 @@ const BATTLES = ['is having a rough Tuesday. maybe be nice.','just learned to sw
 let mx = -999, my = -999;
 addEventListener('pointermove', (e) => { mx = e.clientX; my = e.clientY; });
 addEventListener('pointerdown', (e) => { mx = e.clientX; my = e.clientY; });
-interface Fish { x: number; y: number; vx: number; vy: number; id: number; work: number; play: number; s: number; hue: number; ph: number; }
-const fish: Fish[] = Array.from({ length: 9 }, (_, id) => ({ id, work: id % 3, play: id % 4,
+interface Fish { x: number; y: number; vx: number; vy: number; id: number; work: number; play: number; ch: number; s: number; hue: number; ph: number; }
+const fish: Fish[] = Array.from({ length: 9 }, (_, id) => ({ id, ch: id < 7 ? id : -1, work: id % 3, play: id % 4,
   x: rnd(0, 1) * innerWidth, y: rnd(0.2, 0.8) * innerHeight, vx: rnd(-1, 1) || 0.5, vy: 0,
   s: rnd(0.7, 1.5), hue: rnd(10, 50) + (Math.random() < 0.3 ? 170 : 0), ph: rnd(0, 6.28),
 }));
@@ -164,10 +164,94 @@ function costume(kind: number, t: number) {
   }
 }
 
+// ---- characters: each has a "bleh" disguise (busy) and a "yay" true self (aware) ----
+interface Char { hue: number; morph?: boolean; noBody?: boolean; says: [string, string]; blehBack?: (t: number) => void; bleh: (t: number) => void; yayBack?: (t: number) => void; yay: (t: number) => void; }
+let curDir = 1; // which way the current fish faces, so text on it can be un-mirrored
+const E = (x: number, y: number, rx: number, ry: number, col: string, rot = 0) => { ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, rot, 0, 6.29); ctx.fill(); };
+const T = (col: string, ...p: number[]) => { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(p[0]!, p[1]!); for (let i = 2; i < p.length; i += 2) ctx.lineTo(p[i]!, p[i + 1]!); ctx.closePath(); ctx.fill(); };
+const L = (col: string, w: number, ...p: number[]) => { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(p[0]!, p[1]!); for (let i = 2; i < p.length; i += 2) ctx.lineTo(p[i]!, p[i + 1]!); ctx.stroke(); };
+const bodyPath = () => { ctx.beginPath(); ctx.moveTo(30, 1); ctx.bezierCurveTo(24, -15, -4, -17, -22, -4); ctx.lineTo(-22, 4); ctx.bezierCurveTo(-4, 17, 22, 15, 30, 1); };
+// a swimming four-legged animal: legs paddle, tail wags. Head and details are added by each animal.
+function paddle(t: number, body: string, leg: string, tail: string) {
+  const wag = Math.sin(t * 10) * 0.5;
+  ctx.strokeStyle = tail; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-24, 0); ctx.quadraticCurveTo(-34, -8 + wag * 8, -37, -17 + wag * 10); ctx.stroke();
+  for (const x of [-14, -4, 6, 14]) E(x, 12 + Math.sin(t * 7 + x) * 2, 2.8, 6, leg);
+  E(-4, 2, 24, 11, body);
+}
+const CH: Char[] = [
+  { hue: 215, says: ['just a regular fish.', 'up, up, and... swim!'], // Clark Kent -> Superman
+    bleh: () => { ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.roundRect(13, -12, 17, 14, 4); ctx.fill(); ctx.strokeStyle = '#0a0a0a'; ctx.lineWidth = 2.8; ctx.stroke(); L('#0a0a0a', 2.6, 13, -6, 2, -8); ctx.strokeStyle = '#0a0a0a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(18, -18, 4, 3.4, 5.6); ctx.stroke(); },
+    yayBack: (t) => { const fl = Math.sin(t * 8) * 4; ctx.fillStyle = '#d1232b'; ctx.beginPath(); ctx.moveTo(10, -12); ctx.quadraticCurveTo(-10, -22 + fl, -42, -10 + fl * 1.5); ctx.lineTo(-37, 14 + fl); ctx.quadraticCurveTo(-12, 16, 8, 10); ctx.closePath(); ctx.fill(); },
+    yay: () => { ctx.save(); bodyPath(); ctx.clip(); ctx.fillStyle = '#1f4fbf'; ctx.fillRect(-24, -20, 38, 40); ctx.fillStyle = '#c8232c'; ctx.fillRect(-24, 9, 38, 4); ctx.restore();
+      T('#ffd23f', -1, -7, 7, 0, -1, 7, -9, 0); ctx.fillStyle = '#c8232c'; ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('S', -1, 0.5); } },
+  { hue: 32, morph: true, says: ['woof? no. definitely a fish.', 'WOOF!'], // dogfish -> dog
+    bleh: () => { E(-6, -6, 6, 5, '#6b3f1f'); E(6, 6, 7, 5, '#6b3f1f'); E(-14, 4, 4, 3.5, '#6b3f1f'); E(11, -6, 4.5, 10, '#5a3418', 0.2); E(29.5, 0, 2.8, 2.4, '#111'); },
+    yay: (t) => { paddle(t, '#d9a35f', '#c79a5a', '#d9a35f'); E(-10, -3, 6, 5, '#6b3f1f'); E(4, 6, 6, 4, '#6b3f1f'); E(22, -6, 11, 10, '#d9a35f'); E(31, -2, 7, 5, '#ebc58b'); E(37, -4, 2.5, 2, '#111');
+      E(33, 3 + Math.abs(Math.sin(t * 6)) * 1.5, 2, 3, '#ff7a94'); E(25, -9, 2.2, 2.2, '#111'); E(25.7, -9.7, 0.7, 0.7, '#fff'); E(15, -5, 5, 10, '#5a3418', 0.35); } },
+  { hue: 28, morph: true, says: ['meow? no. blub.', 'meow.'], // catfish -> cat
+    bleh: () => { T('#c4742c', 14, -13, 16, -25, 23, -14); T('#a85f22', 5, -13, 5, -24, 12, -14); for (const x of [-4, 4, 12]) L('rgba(60,30,10,0.5)', 2.5, x, -14, x + 2, -6);
+      E(30, 0, 2, 1.6, '#ff8fa3'); for (const y of [-3, 2, 7]) L('rgba(255,255,255,0.85)', 1.2, 28, 2, 41, y); },
+    yay: (t) => { const wag = Math.sin(t * 4); ctx.strokeStyle = '#d98a3d'; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-24, -2); ctx.bezierCurveTo(-42, -6, -34, -26, -26, -30 + wag * 4); ctx.stroke();
+      for (const x of [-14, -4, 6, 14]) E(x, 12 + Math.sin(t * 7 + x) * 2, 2.8, 6, '#c4742c'); E(-4, 2, 24, 11, '#e39a4a'); for (const x of [-14, -6, 2, 10]) L('#7a4217', 2.5, x, -8, x + 1, -2);
+      E(21, -6, 10, 9.5, '#e39a4a'); T('#e39a4a', 14, -12, 15, -25, 22, -14); T('#e39a4a', 21, -14, 28, -24, 29, -10); T('#ff9db0', 16, -14, 16, -21, 20, -15);
+      E(24, -8, 2.6, 3, '#8be36a'); E(24, -8, 0.8, 2.6, '#111'); E(30, -3, 1.8, 1.4, '#ff8fa3'); for (const y of [-5, -1, 3]) L('rgba(255,255,255,0.9)', 1.1, 28, -2, 40, y); } },
+  { hue: 38, morph: true, says: ["rawr. (i'm a fish.)", 'ROAR!'], // lionfish -> lion
+    blehBack: undefined,
+    bleh: () => { for (let i = 0; i < 8; i++) { const a = -1.9 + i * 0.5; L('#b5561d', 3.5, 12 + Math.cos(a) * 11, Math.sin(a) * 11, 12 + Math.cos(a) * 25, Math.sin(a) * 25); } },
+    yay: (t) => { paddle(t, '#d8a04a', '#c58f3d', '#d8a04a'); E(-38, -17 + Math.sin(t * 10) * 4, 4, 4.5, '#8a3d12');
+      for (let i = 0; i < 14; i++) { const a = (i / 14) * 6.283; L('#8a3d12', 5, 21 + Math.cos(a) * 12, -4 + Math.sin(a) * 12, 21 + Math.cos(a) * 20, -4 + Math.sin(a) * 20); }
+      E(21, -4, 15, 15, '#a8501c'); E(22, -3, 10, 10, '#e6b866'); E(14, -17, 3, 3, '#a8501c'); E(29, -16, 3, 3, '#a8501c'); E(26, -6, 1.8, 1.8, '#111'); E(18, -6, 1.8, 1.8, '#111');
+      E(26, 1, 5.5, 4, '#f1d29a'); T('#5a2a10', 24, -2, 29, -2, 26.5, 1.2); L('#5a2a10', 1.2, 26.5, 1.2, 26.5, 4); } },
+  { hue: 55, says: ["i'm not an angel.", 'bless.'], // angelfish -> angel
+    bleh: () => { ctx.strokeStyle = 'rgba(190,170,90,0.8)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(16, -20, 8, 2.5, 0, 0, 6.29); ctx.stroke(); },
+    yayBack: (t) => { ctx.save(); ctx.translate(2, -8); ctx.rotate(-0.4 - Math.sin(t * 6) * 0.35); ctx.fillStyle = 'rgba(255,255,255,0.95)'; ctx.strokeStyle = 'rgba(150,200,255,0.8)'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(-4, -34, -28, -40); ctx.quadraticCurveTo(-20, -26, -32, -20); ctx.quadraticCurveTo(-18, -15, -27, -5); ctx.quadraticCurveTo(-10, -2, 0, 0); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore(); },
+    yay: () => { ctx.save(); ctx.shadowColor = '#ffe27a'; ctx.shadowBlur = 10; ctx.strokeStyle = '#ffe27a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(16, -21, 9, 3, 0, 0, 6.29); ctx.stroke(); ctx.restore();
+      ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.arc(24, 2, 4, 0.3, 2.2); ctx.stroke(); } },
+  { hue: 18, says: ['not a clown.', 'honk honk!'], // clownfish -> clown
+    bleh: () => { ctx.save(); bodyPath(); ctx.clip(); for (const x of [8, -8]) { ctx.fillStyle = '#fff'; ctx.fillRect(x - 3, -20, 6, 40); ctx.strokeStyle = '#222'; ctx.lineWidth = 0.9; ctx.strokeRect(x - 3, -20, 6, 40); } ctx.restore(); E(30, 1, 2.6, 2.6, '#e32b2b'); },
+    yay: (t) => { ['#ff4d6d', '#ffd23f', '#3bceac', '#4d9de0', '#9b5de5'].forEach((c, i) => E([3, 7, 14, 21, 26][i]!, [-12, -19, -22, -19, -12][i]! + Math.sin(t * 5 + i) * 0.8, 6.5, 6.5, c));
+      E(31, 1, 4.5, 4.5, '#e32b2b'); E(30, 0, 1.3, 1.3, '#fff'); ctx.strokeStyle = '#c0182b'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(21, 3, 7, 0.4, 2.5); ctx.stroke();
+      T('#2f6fe0', 13, 14, 4, 8, 4, 20); T('#2f6fe0', 13, 14, 22, 8, 22, 20); E(13, 14, 2.6, 2.6, '#2f6fe0'); E(8, 14, 0.9, 0.9, '#fff'); E(18, 14, 0.9, 0.9, '#fff'); } },
+  { hue: 45, morph: true, noBody: true, says: ["i'm just trash.", 'squeek'], // plastic bag -> balloon fish
+    bleh: (t) => {
+      const fl = Math.sin(t * 3) * 2.5; ctx.save(); ctx.rotate(Math.sin(t * 1.3) * 0.18);
+      ctx.strokeStyle = 'rgba(235,240,245,0.75)'; ctx.lineWidth = 2; for (const x of [-7, 7]) { ctx.beginPath(); ctx.ellipse(x, -23, 4.5, 7, 0, 0, 6.29); ctx.stroke(); }
+      ctx.fillStyle = 'rgba(232,238,245,0.55)'; ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(-14, -19);
+      ctx.bezierCurveTo(-25, -4, -27, 10, -20, 22); ctx.quadraticCurveTo(-15, 27 + fl, -10, 22 - fl); ctx.quadraticCurveTo(-5, 18 + fl, 0, 23 + fl); ctx.quadraticCurveTo(5, 28 - fl, 10, 22 + fl); ctx.quadraticCurveTo(15, 18 - fl, 20, 22);
+      ctx.bezierCurveTo(27, 10, 25, -4, 14, -19); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 1; for (const x of [-9, 0, 8]) { ctx.beginPath(); ctx.moveTo(x * 0.6, -16); ctx.quadraticCurveTo(x * 1.3, 2, x * 1.1, 20); ctx.stroke(); }
+      E(-8, -6, 4, 9, 'rgba(255,255,255,0.4)', 0.2);
+      ctx.save(); if (curDir < 0) ctx.scale(-1, 1); ctx.fillStyle = 'rgba(205,35,40,0.8)'; ctx.font = 'bold 7px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('THANK', 0, 4); ctx.fillText('YOU', 0, 12); ctx.restore();
+      ctx.restore(); },
+    yay: (t) => { // a clown's twisted balloon animal: one red balloon, bubbles pinched at the twists. Not a real fish.
+      ctx.save(); ctx.rotate(Math.sin(t * 2) * 0.05);
+      const H0 = 4, lobe = (x: number, y: number, rx: number, ry: number, ph: number, rot = 0) => {
+        const q = 1 + Math.sin(t * 3 + ph) * 0.045; // rubbery squash and stretch
+        ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(q, 1 / q);
+        const g = ctx.createRadialGradient(-rx * 0.35, -ry * 0.45, 1, 0, 0, Math.max(rx, ry) * 1.15);
+        g.addColorStop(0, `hsl(${H0},100%,80%)`); g.addColorStop(0.5, `hsl(${H0},95%,58%)`); g.addColorStop(1, `hsl(${H0},85%,40%)`);
+        ctx.fillStyle = g; ctx.strokeStyle = 'rgba(60,0,10,0.3)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, 6.29); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.beginPath(); ctx.ellipse(-rx * 0.35, -ry * 0.5, rx * 0.34, ry * 0.16, -0.3, 0, 6.29); ctx.fill(); ctx.restore();
+      };
+      const twist = (x: number, y: number, a: number) => { ctx.save(); ctx.translate(x, y); ctx.rotate(a); L('rgba(70,0,12,0.55)', 1.4, -3.5, -2, 3.5, 2); L('rgba(70,0,12,0.55)', 1.4, -3.5, 2, 3.5, -2); ctx.restore(); }; // the little X where the balloon is twisted
+      lobe(-34, -7, 9.5, 4.6, 4, -0.7); lobe(-34, 7, 9.5, 4.6, 5, 0.7); // tail loops
+      lobe(3, -15, 8, 4.4, 3, 0); lobe(3, 15, 8, 4.4, 2, 0); // fins
+      lobe(-18, 0, 11.5, 7.5, 1); lobe(3, 0, 13, 10, 0); lobe(25, 0, 11, 8, 2); // rear, belly, head bubbles
+      twist(-29, 0, 0); twist(-8, 0, 0); twist(14, 0, 0); twist(3, -11, 1.57); twist(3, 11, 1.57);
+      E(36, 0, 2.6, 2.6, 'hsl(4,80%,30%)'); L('hsl(4,80%,30%)', 2, 37, 0, 40, -2); // the tied nozzle knot, where it was inflated
+      ctx.restore(); } },
+];
+fish.forEach((f) => { const c = CH[f.ch]; if (c) { f.hue = c.hue; f.s = rnd(1.05, 1.4); } });
+
 function drawFish(f: Fish, t: number, a: number) {
   const dir = f.vx >= 0 ? 1 : -1, wag = Math.sin(t * 6 + f.ph) * 0.25, fl = Math.sin(t * 5 + f.ph) * 3;
-  ctx.save();
+  curDir = dir; ctx.save();
   ctx.translate(f.x, f.y); ctx.scale(dir * f.s, f.s); ctx.rotate(f.vy * 0.15); ctx.globalAlpha = a;
+  const ch = CH[f.ch], bodyA = ch?.noBody ? 0 : ch?.morph ? 1 - level : 1;
+  if (ch?.yayBack && level > 0.01) { ctx.globalAlpha = a * level; ch.yayBack(t); }
+  if (ch?.blehBack && level < 0.99) { ctx.globalAlpha = a * (1 - level); ch.blehBack(t); }
+  ctx.globalAlpha = a * bodyA;
   // unaware: saturated, sharp, self-important. aware: they dim and become part of the scene.
   const sat = 85 - level * 35, lig = 56 - level * 10, h = f.hue;
   const body = ctx.createLinearGradient(0, -15, 0, 15);
@@ -194,8 +278,13 @@ function drawFish(f: Fish, t: number, a: number) {
   ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(20, -3, 4, 0, 6.29); ctx.fill();
   ctx.fillStyle = '#10101c'; ctx.beginPath(); ctx.arc(21, -3, 2.3, 0, 6.29); ctx.fill();
   ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(21.8, -3.9, 0.8, 0, 6.29); ctx.fill();
-  if (level < 0.99) { ctx.globalAlpha = a * (1 - level); uniform(f.work, f.id % 2 === 1); }
-  if (level > 0.01) { ctx.globalAlpha = a * level; costume(f.play, t); }
+  if (ch) {
+    if (level < 0.99) { ctx.globalAlpha = a * (1 - level); ch.bleh(t); }
+    if (level > 0.01) { ctx.globalAlpha = a * level; ch.yay(t); }
+  } else {
+    if (level < 0.99) { ctx.globalAlpha = a * (1 - level); uniform(f.work, f.id % 2 === 1); }
+    if (level > 0.01) { ctx.globalAlpha = a * level; costume(f.play, t); }
+  }
   ctx.restore();
 }
 
@@ -571,7 +660,7 @@ cv.addEventListener('pointerdown', (e) => {
   if (Math.hypot(e.clientX - shX, e.clientY - shY) < 60) { boopT = performance.now() / 1000; blip(900, 0.15, 'triangle', 0.12, 2.2); return; }
   for (const f of fish) { // click a fish to change its outfit
     if (Math.hypot(e.clientX - f.x, e.clientY - f.y) < 36 * f.s) {
-      f.work = (f.work + 1) % 3; f.play = (f.play + 1) % 4; pops.push({ x: f.x, y: f.y - 40 * f.s, s: aware ? 'lovely!' : 'ooh, fancy', a: 1.6 });
+      f.work = (f.work + 1) % 3; f.play = (f.play + 1) % 4; const c = CH[f.ch]; pops.push({ x: f.x, y: f.y - 40 * f.s, s: c ? c.says[aware ? 1 : 0] : aware ? 'lovely!' : 'ooh, fancy', a: 1.6 });
       blip(aware ? 880 : 660, 0.12, 'triangle', 0.07, 1.5); return;
     }
   }

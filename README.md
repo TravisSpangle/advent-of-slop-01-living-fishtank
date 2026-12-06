@@ -6,7 +6,7 @@ commencement speech, *This Is Water*.
 
 Controls: button or space bar toggles awareness. "sound" turns on audio (browsers need a click first).
 
-Click the tank to drop food: junk when busy, salad when aware. Click a fish to change its outfit (uniforms when busy, costumes when aware). Click the seahorse for a boop, and the treasure chest to make it burp bubbles.
+Click the tank to drop food: junk when busy, salad when aware. Click a fish to hear it talk, or change its outfit. Seven fish have a disguise when busy and are their true self when aware (Clark Kent / Superman, dogfish / dog, catfish / cat, lionfish / lion, angelfish / angel, clownfish / clown, plastic bag / balloon fish). Click the seahorse for a boop, and the treasure chest to make it burp bubbles.
 
 ## Ideas for later
 
